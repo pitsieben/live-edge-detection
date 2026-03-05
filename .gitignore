@@ -1,0 +1,26 @@
+# --- Machine Learning Weights ---
+# Explicitly ignore SAM model checkpoints (PyTorch .pth files)
+*.pth
+sam_vit_h_4b8939.pth
+sam_vit_l_0b3195.pth
+sam_vit_b_01ec5d.pth
+
+# --- Environment & Dependencies ---
+# Ignore Conda environment folders if created within the project subfolder
+.conda/
+env/
+venv/
+
+# --- Data & Outputs ---
+# It is recommended to ignore the raw and processed data to keep the repo lean
+data/raw_pictures/*
+data/processed_outputs/*
+# Keep the directory structure but ignore the files
+!data/raw_pictures/.gitkeep
+!data/processed_outputs/.gitkeep
+
+# --- OS & IDE Specific ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
