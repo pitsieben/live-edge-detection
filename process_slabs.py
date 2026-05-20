@@ -19,7 +19,6 @@ DIR_OUT = "./data/processed_outputs"
 os.makedirs(DIR_OUT, exist_ok=True)
 
 # 2. Hardware Acceleration & SAM Initialization
-# Automatically utilizes CUDA (NVIDIA), MPS (Apple Silicon), or defaults to CPU
 if torch.cuda.is_available():
     DEVICE = torch.device('cuda:0')
 elif torch.backends.mps.is_available():
@@ -28,7 +27,7 @@ else:
     DEVICE = torch.device('cpu')
 
 MODEL_TYPE = "vit_h"
-CHECKPOINT_PATH = "sam_vit_h_4b8939.pth" # Must reside in the root directory
+CHECKPOINT_PATH = "sam_vit_h_4b8939.pth" 
 
 print(f"Initializing SAM on device: {DEVICE}")
 sam = sam_model_registry[MODEL_TYPE](checkpoint=CHECKPOINT_PATH)
@@ -80,8 +79,8 @@ def extract_mat_corners(image, lower_range, upper_range):
 
 def segment_and_categorize(warped_image):
     """
-    Executes zero-shot segmentation, isolates the bounding box, 
-    and computes both global and local spatial coordinates.
+    Executes Minimum Area Rectangle evaluation. Extracts true geometric 
+    vertices to eliminate topological bleed across non-orthogonal cross-cuts.
     """
     predictor.set_image(warped_image)
     h, w = warped_image.shape[:2]
@@ -99,45 +98,81 @@ def segment_and_categorize(warped_image):
     slab_cnt = max(cnts, key=cv2.contourArea)
     
     epsilon = 0.0005 * cv2.arcLength(slab_cnt, True)
-    approx_cnt = cv2.approxPolyDP(slab_cnt, epsilon, True).reshape(-1, 2)
+    approx_cnt = cv2.approxPolyDP(slab_cnt, epsilon, True)
     
-    # Bounding Box Extraction
+    # 1. Image Masking and Cropping
     x, y, bw, bh = cv2.boundingRect(approx_cnt)
-    
-    # Matrix Masking and Cropping (RGBA Conversion)
     warped_bgra = cv2.cvtColor(warped_image, cv2.COLOR_BGR2BGRA)
     warped_bgra[:, :, 3] = mask_binary 
     cropped_slab_img = warped_bgra[y:y+bh, x:x+bw] 
     
-    # Coordinate Translation Parameters
-    center_y_local = bh / 2.0
-    left_bound_local = bw * 0.05
-    right_bound_local = bw * 0.95
+    # 2. Minimum Area Rectangle (OBB) Vertex Extraction
+    pts = approx_cnt.reshape(-1, 2)
+    rect = cv2.minAreaRect(pts)
+    box = cv2.boxPoints(rect)
     
-    # Dual-Coordinate Tracking Dictionaries
-    local_curves = {"top": [], "bottom": [], "left": [], "right": []}
-    global_curves = {"top": [], "bottom": [], "left": [], "right": []}
+    corner_indices = []
+    for corner in box:
+        dist = np.linalg.norm(pts - corner, axis=1)
+        corner_indices.append(int(np.argmin(dist)))
+        
+    corner_indices = sorted(list(set(corner_indices)))
     
-    for pt in approx_cnt:
-        gx, gy = float(pt[0]), float(pt[1]) # Global coordinates
-        lx, ly = gx - x, gy - y             # Local translated coordinates
+    # Fallback mechanism if contour topography causes overlapping corner indices
+    if len(corner_indices) != 4:
+        i_left = int(np.argmin(pts[:, 0]))
+        i_right = int(np.argmax(pts[:, 0]))
+        i_top = int(np.argmin(pts[:, 1]))
+        i_bot = int(np.argmax(pts[:, 1]))
+        corner_indices = sorted(list(set([i_left, i_right, i_top, i_bot])))
         
-        global_coord = [gx, gy, 0.0]
-        local_coord = [lx, ly, 0.0] 
+    # 3. Topological Slicing
+    segments = []
+    for i in range(len(corner_indices)):
+        start_idx = corner_indices[i]
+        end_idx = corner_indices[(i + 1) % len(corner_indices)]
         
-        if lx < left_bound_local:
-            local_curves["left"].append(local_coord)
-            global_curves["left"].append(global_coord)
-        elif lx > right_bound_local:
-            local_curves["right"].append(local_coord)
-            global_curves["right"].append(global_coord)
-        elif ly < center_y_local:
-            local_curves["top"].append(local_coord)
-            global_curves["top"].append(global_coord)
+        if start_idx < end_idx:
+            segments.append(pts[start_idx:end_idx+1])
         else:
-            local_curves["bottom"].append(local_coord)
-            global_curves["bottom"].append(global_coord)
+            segments.append(np.concatenate((pts[start_idx:], pts[:end_idx+1])))
             
+    # 4. Length-Based Classification
+    segments_sorted = sorted(segments, key=lambda s: len(s))
+    
+    if len(segments_sorted) >= 4:
+        left_right = segments_sorted[:2]
+        top_bottom = segments_sorted[2:]
+        
+        left_seg = left_right[0] if np.mean(left_right[0][:, 0]) < np.mean(left_right[1][:, 0]) else left_right[1]
+        right_seg = left_right[1] if np.mean(left_right[0][:, 0]) < np.mean(left_right[1][:, 0]) else left_right[0]
+        
+        top_seg = top_bottom[0] if np.mean(top_bottom[0][:, 1]) < np.mean(top_bottom[1][:, 1]) else top_bottom[1]
+        bottom_seg = top_bottom[1] if np.mean(top_bottom[0][:, 1]) < np.mean(top_bottom[1][:, 1]) else top_bottom[0]
+    else:
+        top_seg, bottom_seg, left_seg, right_seg = [], [], [], []
+        
+    # 5. Dual-Coordinate Array Formatting
+    def format_pts(pt_list, local_translation=False):
+        if len(pt_list) == 0: return []
+        if local_translation:
+            return [[float(p[0] - x), float(p[1] - y), 0.0] for p in pt_list]
+        return [[float(p[0]), float(p[1]), 0.0] for p in pt_list]
+
+    local_curves = {
+        "top": format_pts(top_seg, True),
+        "bottom": format_pts(bottom_seg, True),
+        "left": format_pts(left_seg, True),
+        "right": format_pts(right_seg, True)
+    }
+    
+    global_curves = {
+        "top": format_pts(top_seg, False),
+        "bottom": format_pts(bottom_seg, False),
+        "left": format_pts(left_seg, False),
+        "right": format_pts(right_seg, False)
+    }
+    
     return local_curves, global_curves, mask_binary, cropped_slab_img
 
 def visualize_segmentation(image, mask_binary, curves):
@@ -145,31 +180,24 @@ def visualize_segmentation(image, mask_binary, curves):
     Generates a visual diagnostic overlay combining the SAM mask 
     and the geometrically categorized boundaries.
     """
-    # Initialize the alpha-blended overlay for the semantic mask
     diagnostic_img = image.copy()
     mask_colored = np.zeros_like(image)
-    mask_colored[mask_binary == 255] = [0, 255, 0] # Assign green to the segmented region
+    mask_colored[mask_binary == 255] = [0, 255, 0] 
     
-    # Blend the mask with the base image (30% opacity)
     cv2.addWeighted(mask_colored, 0.3, diagnostic_img, 0.7, 0, diagnostic_img)
     
-    # Establish a color taxonomy for boundary categorization (BGR format)
     colors = {
-        "top": (255, 0, 0),    # Blue
-        "bottom": (0, 0, 255), # Red
-        "left": (0, 255, 255), # Yellow
-        "right": (255, 0, 255) # Magenta
+        "top": (255, 0, 0),    
+        "bottom": (0, 0, 255), 
+        "left": (0, 255, 255), 
+        "right": (255, 0, 255) 
     }
     
-    # Project the computed polyline vertices onto the image matrix
     for category, points in curves.items():
         color = colors[category]
         for pt in points:
-            # Cast floating-point coordinates to integers for pixel rendering
             cv2.circle(diagnostic_img, (int(pt[0]), int(pt[1])), 3, color, -1)
             
-    # Execute the local UI rendering thread
-    # The script will pause execution until a keyboard input is registered
     cv2.imshow("Diagnostic: SAM Mask & Boundary Categorization", diagnostic_img)
     print("Visual diagnostic active. Press any key on the image window to process the next slab...")
     cv2.waitKey(0)
@@ -182,7 +210,6 @@ def process_dataset():
         print(f"Warning: No .jpg files found in {DIR_IN}")
         return
 
-    # Standardized HSV thresholds for the background calibration mat
     lower_range = np.array([0, 0, 85])
     upper_range = np.array([200, 235, 235])
     
@@ -195,17 +222,13 @@ def process_dataset():
             if image is None:
                 raise ValueError(f"Failed to read image at {img_path}")
             
-           # Phase 1: Perspective Correction
             pts, ratio = extract_mat_corners(image, lower_range, upper_range)
             warped = four_point_transform(image, pts.reshape(4, 2) * ratio)
             
-            # Phase 2: Segmentation, Vectorization, and Masking
             local_curves, global_curves, mask_binary, isolated_img = segment_and_categorize(warped)
             
-            # Phase 3: Visual Diagnostics (Utilizing Global Coordinate Space)
             visualize_segmentation(warped, mask_binary, global_curves)
             
-            # Phase 4: Data Export (Utilizing Local Coordinate Space & RGBA matrix)
             img_out_path = os.path.join(DIR_OUT, f"{f_name}_isolated.png")
             json_out_path = os.path.join(DIR_OUT, f"{f_name}_vectors.json")
             
