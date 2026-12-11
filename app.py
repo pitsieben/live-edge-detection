@@ -33,7 +33,7 @@ def load_segmenter(model):
     import os
     if os.environ.get("SLABSCAN_FAKE_SAM"):  # tests only: threshold instead of the AI model
         from slabscan.segment import clean_mask
-        return lambda img: clean_mask(cv2.threshold(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), 0, 255,
+        return lambda img, *a: clean_mask(cv2.threshold(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), 0, 255,
                                                     cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1])
     from slabscan.segment import SlabSegmenter
     path = find_local(model)
@@ -123,32 +123,78 @@ st.success("✅ Mat found. Check that the green outline sits on the **mat's** ed
            "If it's wrong, adjust *Mat detection* on the left.")
 
 st.subheader("③ Find the slab")
-go = st.button("🔍 Find slab edges", type="primary",
-               help="Runs the AI to cut the slab out of the straightened image and splits its outline "
-                    "into top, bottom, left and right edges. Takes 10 s to a few minutes depending on "
-                    "your computer and model size.")
 key = (up.file_id if hasattr(up, "file_id") else up.name, model, mat_w, mat_h, v_min, s_max)
-if go:
+if st.session_state.get("points_key") != key:  # new photo/settings: forget old clicks
+    st.session_state.update(points_key=key, pos=[], neg=[], last_click=None)
+
+
+def segment(positive=None, negative=None):
     with st.spinner("The AI is looking for the slab…"):
         try:
             seg = load_segmenter(model)
-            mask = seg(warped)
+            mask = seg(warped, positive, negative)
             sides = edges.split_sides(edges.outline(mask, cfg.simplify_ratio))
-            st.session_state.result = {"key": key, "warped": warped, "mask": mask, "sides": sides,
-                                       "diagnostic": viz.overlay(warped, mask, sides)}
+            st.session_state.result = {
+                "key": key, "warped": warped, "mask": mask, "sides": sides,
+                "diagnostic": viz.overlay(warped, mask, sides),
+                "plausible": getattr(seg, "last_plausible", True), "manual": bool(positive)}
         except Exception as e:
             st.error(f"❌ Something went wrong while finding the slab: {e}")
             st.stop()
+
+
+if st.button("🔍 Find slab edges", type="primary",
+             help="Runs the AI to cut the slab out of the straightened image and splits its outline "
+                  "into top, bottom, left and right edges. Takes 10 s to a few minutes depending on "
+                  "your computer and model size."):
+    st.session_state.update(pos=[], neg=[], last_click=None)
+    segment()
 
 res = st.session_state.get("result")
 if not res or res["key"] != key:
     st.info("👆 Press **Find slab edges** to continue.")
     st.stop()
 
+if not res["plausible"]:
+    st.warning("⚠️ The AI wasn't sure it found the slab. Check the picture below and fix it by clicking if needed.")
 st.image(rgb(res["diagnostic"]), use_container_width=True,
          caption="Green = slab. Edges: blue = top, red = bottom, yellow = left, magenta = right")
-st.markdown("**Check:** does the green area cover the whole slab and nothing else? If not, try the "
-            "larger AI model on the left, or retake the photo with the slab in the middle of the mat.")
+st.markdown("**Check:** does the green area cover the whole slab and nothing else?")
+
+with st.expander("🖱️ Wrong area selected? Fix it by clicking", expanded=not res["plausible"]):
+    st.markdown("1. Choose **Wood** and click a few times on the slab (ends, middle, light and dark parts).  \n"
+                "2. If the green still spills onto the mat, choose **Background** and click there.  \n"
+                "3. Press **Re-run with my clicks**.")
+    kind = st.radio("What are you clicking on?", ["🟢 Wood", "🔴 Background"], horizontal=True,
+                    help="Wood = 'this is part of the slab'. Background = 'this is NOT the slab' "
+                         "(mat, floor, shadows). 2-4 wood clicks are usually enough.")
+    from streamlit_image_coordinates import streamlit_image_coordinates
+    DISPLAY_W = 1000
+    scale = warped.shape[1] / DISPLAY_W
+    preview = res["diagnostic"].copy()
+    r = max(6, warped.shape[1] // 250)
+    for pts, col in ((st.session_state.pos, (0, 200, 0)), (st.session_state.neg, (0, 0, 230))):
+        for x, y in pts:
+            cv2.circle(preview, (int(x), int(y)), r * 2, (255, 255, 255), -1)
+            cv2.circle(preview, (int(x), int(y)), int(r * 1.5), col, -1)
+    click = streamlit_image_coordinates(rgb(preview), width=DISPLAY_W, key="clicker", cursor="crosshair")
+    if click and click != st.session_state.last_click:
+        st.session_state.last_click = click
+        pt = [click["x"] * scale, click["y"] * scale]
+        st.session_state["pos" if kind.endswith("Wood") else "neg"].append(pt)
+        st.rerun()
+    st.caption(f"Clicks: {len(st.session_state.pos)} wood, {len(st.session_state.neg)} background")
+    b1, b2 = st.columns(2)
+    if b1.button("🔁 Re-run with my clicks", disabled=not st.session_state.pos,
+                 help="Runs the AI again using only your clicks. Needs at least one Wood click. "
+                      "Much faster than the first run because the photo is already analysed."):
+        segment(st.session_state.pos, st.session_state.neg)
+        st.rerun()
+    if b2.button("🧹 Clear clicks", help="Remove all your clicks and start over."):
+        st.session_state.update(pos=[], neg=[], last_click=None)
+        st.rerun()
+    st.caption("Still wrong? Try the larger AI model (left panel) or retake the photo. "
+               "See 📷 How to photograph your slab.")
 
 st.subheader("④ Download for Rhino / Grasshopper")
 data, meta = make_zip(name, res, cfg)

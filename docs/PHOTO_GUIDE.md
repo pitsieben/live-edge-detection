@@ -17,6 +17,8 @@ The software measures your slab by comparing it with the **calibration mat** und
 8. Use even, diffuse light: overcast daylight or a bright room. Avoid hard sun stripes, strong shadows across the mat, and flash glare on finished wood.
 9. Make sure the floor around the mat looks clearly different from the mat (darker or a different colour).
 
+- **The mat should look like one even surface.** Joins between boards, two different colours, stains or loose objects can trick the AI into picking a piece of mat instead of the slab. If that happens, use *Fix it by clicking* in the app.
+
 **Files**
 10. Name the photos after the slab, e.g. `oak_slab_07.jpg`. That name is used for all exported files.
 11. JPG or PNG straight from the phone is fine.
