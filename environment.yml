@@ -1,0 +1,12 @@
+# Conda environment for Slab Scanner.
+#   conda env create -f environment.yml      (first time)
+#   conda env update -f environment.yml      (after requirements change)
+#   conda activate slabscan
+name: slabscan
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - -r requirements.txt

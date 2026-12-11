@@ -9,6 +9,8 @@ Take a photo of a wooden slab lying on a calibration mat. Slab Scanner straighte
 ## For students: quick start (no coding needed)
 
 ### 1. Install Python (once)
+> **Already have Anaconda or Miniconda?** Skip this step. The start file finds it and creates its own `slabscan` environment, so nothing else on your computer is touched.
+
 - Download **Python 3.11** from <https://www.python.org/downloads/>.
 - **Windows:** on the first install screen, tick **"Add python.exe to PATH"**.
 - **Mac:** run the installer normally.
@@ -20,7 +22,9 @@ On the GitHub page, click the green **Code** button, then **Download ZIP**. Unzi
 - **Windows:** double-click **`start_windows.bat`**
 - **Mac:** double-click **`start_mac.command`**. If macOS blocks it, right-click it, choose **Open**, then **Open** again.
 
-The **first start takes 10–15 minutes** while it installs everything, so make sure you have internet. After that it opens in seconds. Your web browser opens at the Slab Scanner page. **Keep the black terminal window open** while you work, and close it when you're done.
+The **first start takes 10–15 minutes**. It creates a separate environment just for this app (conda env `slabscan`, or a `.venv` folder if you don't use conda). Your other Python projects are not affected. It needs internet for this. Later starts take seconds.
+
+Your web browser opens at the Slab Scanner page. **Keep the black terminal window open** while you work, and close it when you're done.
 
 > If the browser doesn't open by itself, go to <http://localhost:8501>.
 
@@ -62,14 +66,19 @@ Follow the numbered steps on screen. **Hover over any ⓘ or ? icon for help.**
 | "Couldn't find the 4 corners of the mat" | Make sure all corners are in the photo. In the app's left panel, open *Mat detection* and lower *Minimum brightness*. Or retake the photo in more even light. |
 | The outline includes the mat or misses wood | Choose the **large** AI model in the left panel, or retake the photo with the slab centred. |
 | Slow | Normal on laptops without a graphics card: 30 s to 2 min per photo with the small model. |
-| Install failed halfway | Delete the `.venv` folder in the project and double-click the start file again. |
+| Install failed halfway | **Conda:** run `conda env remove -n slabscan` in Terminal / Anaconda Prompt. **No conda:** delete the `.venv` folder. Then double-click the start file again. |
+| It reinstalls everything even though I have conda | The start file looks for conda in the standard install folders. If yours is elsewhere, start it from a terminal where `conda` works: `./start_mac.command` |
 
 ---
 
 ## For developers
 ```bash
-pip install -r requirements.txt
+conda env create -f environment.yml
 ```
+```bash
+conda activate slabscan
+```
+(or `pip install -r requirements.txt` into any Python 3.10–3.12 environment)
 ```bash
 streamlit run app.py                    # the student app
 ```
