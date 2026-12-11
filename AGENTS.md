@@ -14,7 +14,7 @@ Photo of a live-edge slab on a calibration mat → rectified texture + top/botto
 | Stage 2: SAM segmentation | `slabscan/segment.py` |
 | Stage 3: split outline into 4 edges | `slabscan/edges.py` |
 | Stage 4: write PNG / JSON | `slabscan/export.py` |
-| Python environment (conda `slabscan` / pip) | `environment.yml` → `requirements.txt` (single dependency list) |
+| Python environment | launchers build `.venv` from `requirements.txt`; `environment.yml` is an optional conda wrapper for developers |
 | Settings | `slabscan/config.py`, `config.example.yaml` |
 | Grasshopper importer | `grasshopper/slab_importer.gh` (binary; reads `*_vectors.json`) |
 | Tests (no SAM needed) | `tests/` → `python -m pytest -q` |
