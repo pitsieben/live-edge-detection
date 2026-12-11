@@ -1,0 +1,8 @@
+# Copy to config.yaml and run: python -m slabscan -c config.yaml
+mat_width_mm: 3750
+mat_height_mm: 1220
+px_per_mm: 1.0
+hsv_lower: [0, 0, 85]
+hsv_upper: [200, 235, 235]
+sam_model: vit_h
+sam_checkpoint: sam_vit_h_4b8939.pth

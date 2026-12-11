@@ -24,3 +24,10 @@ data/processed_outputs/*
 Thumbs.db
 .vscode/
 .idea/
+# --- Python ---
+__pycache__/
+*.pyc
+.pytest_cache/
+config.yaml
+models/
+.venv/
