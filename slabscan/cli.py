@@ -8,16 +8,23 @@ from . import edges, export, rectify, viz
 from .config import load_config
 
 
-def process_image(path, cfg, segmenter, interactive=False):
-    image = cv2.imread(str(path))
-    if image is None:
-        raise ValueError(f"Cannot read {path}")
+def run(image, cfg, segmenter):
+    """Run all stages on a BGR image. Returns a dict with every intermediate result."""
     corners = rectify.find_mat_corners(image, cfg.hsv_lower, cfg.hsv_upper, cfg.detect_height)
     warped, _ = rectify.warp_to_mat(image, corners, cfg.out_size)
     mask = segmenter(warped)
     sides = edges.split_sides(edges.outline(mask, cfg.simplify_ratio))
-    diag = viz.overlay(warped, mask, sides)
-    export.write_outputs(cfg.output_dir, Path(path).stem, warped, mask, sides, cfg, diagnostic=diag)
+    return {"corners": corners, "warped": warped, "mask": mask, "sides": sides,
+            "diagnostic": viz.overlay(warped, mask, sides)}
+
+
+def process_image(path, cfg, segmenter, interactive=False):
+    image = cv2.imread(str(path))
+    if image is None:
+        raise ValueError(f"Cannot read {path}")
+    r = run(image, cfg, segmenter)
+    diag = r["diagnostic"]
+    export.write_outputs(cfg.output_dir, Path(path).stem, r["warped"], r["mask"], r["sides"], cfg, diagnostic=diag)
     if interactive:
         viz.show(diag)
 

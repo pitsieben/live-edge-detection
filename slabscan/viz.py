@@ -21,3 +21,13 @@ def show(img, title="slabscan diagnostic"):
     print("Press any key in the window to continue...")
     cv2.waitKey(0)
     cv2.destroyAllWindows()
+
+
+def draw_corners(image, corners):
+    """Outline the detected mat on the original photo (for step 1 feedback)."""
+    img = image.copy()
+    t = max(4, img.shape[1] // 300)
+    cv2.polylines(img, [corners.astype(np.int32).reshape(-1, 1, 2)], True, (0, 255, 0), t)
+    for c in corners:
+        cv2.circle(img, tuple(int(v) for v in c), t * 4, (0, 0, 255), -1)
+    return img

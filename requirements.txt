@@ -1,7 +1,9 @@
 opencv-python>=4.8.0
 numpy
 pyyaml
+pillow
+streamlit>=1.35
 torch
-git+https://github.com/facebookresearch/segment-anything.git
+segment-anything @ git+https://github.com/facebookresearch/segment-anything.git
 # dev
 pytest

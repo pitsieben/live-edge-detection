@@ -1,0 +1,11 @@
+[browser]
+gatherUsageStats = false
+
+[server]
+maxUploadSize = 100
+
+[theme]
+primaryColor = "#8B5A2B"
+
+[client]
+toolbarMode = "minimal"

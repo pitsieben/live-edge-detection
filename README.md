@@ -1,86 +1,89 @@
-# Live-Edge Timber Digitization and Vectorization Pipeline
+# 🪵 Slab Scanner: live-edge slabs to Rhino curves
 
-This pipeline automates the extraction of geometric and textural data from images of live-edge timber slabs. It is designed to take raw photographs of timber slabs on a calibration mat, orthorectify them, isolate the slab using AI-based semantic segmentation, and extract categorized boundary curves for architectural and manufacturing applications.
+Take a photo of a wooden slab lying on a calibration mat. Slab Scanner straightens the photo, uses AI to cut the slab out, and gives you its **outline as curves in millimetres**, plus a **texture image**, ready for Rhino / Grasshopper.
 
-## Key Features
+![steps](docs/steps.png)
 
-1. **Orthographic Projection (Homography):**
-   Detects a predefined calibration mat in the raw image using HSV thresholding and applies a perspective transform to create an accurate orthographic projection of the slab.
-2. **Semantic Segmentation (SAM):**
-   Utilizes Meta's Segment Anything Model (SAM) to precisely isolate the timber slab from the background calibration mat.
-3. **Topological Boundary Categorization:**
-   Extracts boundary points from the segmented mask and categorizes them into local polylines (Top, Bottom, Left, and Right edges) by evaluating minimum area bounding boxes.
-4. **Data Export:**
-   - **Texture & Mask:** Outputs an isolated `.png` image of the slab with a transparent background.
-   - **Geometry:** Outputs a `.json` file containing the categorized 3D coordinate arrays for each edge.
-5. **Interactive Diagnostic Visualizer:**
-   Previews the segmentation mask and categorized curves (Top: Blue, Bottom: Red, Left: Yellow, Right: Magenta) in an interactive window before processing the next image.
+---
 
-## Setup & Installation
+## For students: quick start (no coding needed)
 
-We recommend using [Conda](https://docs.conda.io/en/latest/miniconda.html) to manage dependencies and create an isolated environment for this pipeline.
+### 1. Install Python (once)
+- Download **Python 3.11** from <https://www.python.org/downloads/>.
+- **Windows:** on the first install screen, tick **"Add python.exe to PATH"**.
+- **Mac:** run the installer normally.
 
-### 1. Create a Conda Environment
+### 2. Download this project (once)
+On the GitHub page, click the green **Code** button, then **Download ZIP**. Unzip it somewhere easy, like your Desktop.
 
-Open your terminal and run the following commands to create and activate a new environment (e.g., `timber-env`) using Python 3.10:
+### 3. Start the app
+- **Windows:** double-click **`start_windows.bat`**
+- **Mac:** double-click **`start_mac.command`**. If macOS blocks it, right-click it, choose **Open**, then **Open** again.
 
-```bash
-conda create -n timber-env python=3.10 -y
-conda activate timber-env
-```
+The **first start takes 10–15 minutes** while it installs everything, so make sure you have internet. After that it opens in seconds. Your web browser opens at the Slab Scanner page. **Keep the black terminal window open** while you work, and close it when you're done.
 
-### 2. Install Dependencies
+> If the browser doesn't open by itself, go to <http://localhost:8501>.
 
-With the environment activated, install the required packages:
+### 4. Use the app
+Follow the numbered steps on screen. **Hover over any ⓘ or ? icon for help.**
 
+1. **Upload a photo** of your slab on the mat.
+2. **Check the mat was found.** A green outline should sit on the mat's edges.
+3. **Find the slab.** Press the button and the AI outlines the wood. The first time, it downloads the AI model (≈375 MB).
+4. **Download** the zip with your curves and texture.
+
+---
+
+## 📷 How to photograph your slab
+**→ Read [docs/PHOTO_GUIDE.md](docs/PHOTO_GUIDE.md)** (it's also in the app's left panel). The short version:
+- All **4 corners of the mat visible**, with the slab inside the mat.
+- Shoot from **high up, looking straight down**, with the whole mat in the frame.
+- Use **even light**: no harsh sun, no flash glare.
+- Name the photo after the slab (`oak_07.jpg`).
+
+---
+
+## What you get (in the zip)
+| File | Use |
+|---|---|
+| `name_isolated.png` | Slab photo with a transparent background. Use it as a texture. |
+| `name_vectors.json` | Top / bottom / left / right edge points. Load it with `grasshopper/slab_importer.gh`. |
+| `name_meta.json` | Size, area and the curves **in mm, Y up** |
+| `name_diagnostic.jpg` | Preview for checking |
+
+**In Grasshopper:** open `grasshopper/slab_importer.gh`, set its file path to your `name_vectors.json`, then bake.
+
+---
+
+## Troubleshooting
+| Problem | Fix |
+|---|---|
+| "Python not found" | Reinstall Python and tick *Add to PATH* (Windows). Restart your computer. |
+| "Couldn't find the 4 corners of the mat" | Make sure all corners are in the photo. In the app's left panel, open *Mat detection* and lower *Minimum brightness*. Or retake the photo in more even light. |
+| The outline includes the mat or misses wood | Choose the **large** AI model in the left panel, or retake the photo with the slab centred. |
+| Slow | Normal on laptops without a graphics card: 30 s to 2 min per photo with the small model. |
+| Install failed halfway | Delete the `.venv` folder in the project and double-click the start file again. |
+
+---
+
+## For developers
 ```bash
 pip install -r requirements.txt
 ```
-
-*(Note: Depending on your hardware, you may want to install PyTorch with specific CUDA or MPS support. Refer to the [PyTorch installation guide](https://pytorch.org/get-started/locally/) for details.)*
-
-### 3. Download SAM Model Checkpoint
-
-This script relies on Meta's **Segment Anything Model (SAM)**. Specifically, it uses the large `vit_h` model checkpoint.
-
-You must download the model checkpoint before running the script and place it in the repo root (or set `sam_checkpoint` in your config).
-
-**Download SAM Model Checkpoints here:**
-- [sam_vit_h_4b8939.pth (Used in this script)](https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth)
-- [Official SAM GitHub Repository](https://github.com/facebookresearch/segment-anything)
-
-## Layout
-
-```
-slabscan/            pipeline package (rectify → segment → edges → export)
-grasshopper/         slab_importer.gh
-tests/               SAM-free tests
-docs/                PIPELINE.md (stages, limits, improvements), IMPLEMENTATION_LOG.md
-data/raw_pictures/   input photos (git-ignored)
-data/processed_outputs/
-AGENTS.md            entry point for coding agents
-```
-
-## Usage
-
 ```bash
-pip install -r requirements.txt
+streamlit run app.py                    # the student app
 ```
-
 ```bash
-python -m slabscan                      # all images in data/raw_pictures
+python -m slabscan                      # batch: every photo in data/raw_pictures
 ```
-
 ```bash
-python -m slabscan photo1.jpg --show    # open the diagnostic window per image
+python -m slabscan --unwarp-only        # only straighten photos (former Colab notebook)
 ```
-
 ```bash
-python -m slabscan --unwarp-only        # just rectify (the former Colab notebook)
+python -m pytest -q                     # tests (no AI model needed)
 ```
+- Code layout, outputs and the improvement roadmap: [docs/PIPELINE.md](docs/PIPELINE.md)
+- Status and change log: [docs/IMPLEMENTATION_LOG.md](docs/IMPLEMENTATION_LOG.md)
+- Agent entry point: [AGENTS.md](AGENTS.md)
 
-```bash
-python -m slabscan -c config.yaml       # override mat size, HSV range, SAM model…
-```
-
-Outputs per photo: `_isolated.png`, `_vectors.json` (Grasshopper), `_meta.json` (mm, Y-up), `_diagnostic.jpg`. See `docs/PIPELINE.md`.
+Uses Meta's [Segment Anything](https://github.com/facebookresearch/segment-anything).
