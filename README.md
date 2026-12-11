@@ -64,6 +64,7 @@ Follow the numbered steps on screen. **Hover over any ⓘ or ? icon for help.**
 | "Python not found" | Reinstall Python and tick *Add to PATH* (Windows). Restart your computer. |
 | "Couldn't find the 4 corners of the mat" | Make sure all corners are in the photo. In the app's left panel, open *Mat detection* and lower *Minimum brightness*. Or retake the photo in more even light. |
 | The outline includes the mat or misses wood | Choose the **large** AI model in the left panel, or retake the photo with the slab centred. |
+| "Couldn't download the AI model" | Download it in your browser (the link is in the message) and put the `.pth` file in the project's `models` folder. |
 | Slow | Normal on laptops without a graphics card: 30 s to 2 min per photo with the small model. |
 | Install failed halfway | Delete the `.venv` folder in the project and double-click the start file again. |
 | Want to start fresh / free disk space | Delete the `.venv` folder (≈1–2 GB). It is rebuilt on the next start. |

@@ -29,5 +29,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 config.yaml
-models/
+models/*
+!models/.gitkeep
 .venv/

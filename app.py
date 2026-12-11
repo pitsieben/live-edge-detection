@@ -12,7 +12,7 @@ from PIL import Image, ImageOps
 
 from slabscan import edges, export, rectify, viz
 from slabscan.config import Config
-from slabscan.models import MODELS, ensure_checkpoint
+from slabscan.models import MODELS, ensure_checkpoint, find_local, preferred_model
 
 st.set_page_config(page_title="Slab Scanner", page_icon="🪵", layout="wide")
 
@@ -36,9 +36,11 @@ def load_segmenter(model):
         return lambda img: clean_mask(cv2.threshold(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), 0, 255,
                                                     cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1])
     from slabscan.segment import SlabSegmenter
-    bar = st.progress(0.0, text=f"Downloading AI model ({MODELS[model][1]}). Only happens once…")
-    path = ensure_checkpoint(model, progress=lambda f: bar.progress(f, text=f"Downloading AI model… {f:.0%}"))
-    bar.empty()
+    path = find_local(model)
+    if not path:
+        bar = st.progress(0.0, text=f"Downloading AI model ({MODELS[model][1]}). Only happens once…")
+        path = ensure_checkpoint(model, progress=lambda f: bar.progress(f, text=f"Downloading AI model… {f:.0%}"))
+        bar.empty()
     return SlabSegmenter(model, str(path))
 
 
@@ -62,10 +64,12 @@ with st.sidebar:
 
     st.header("Settings")
     model = st.selectbox(
-        "AI model", list(MODELS), index=0, format_func=lambda m: f"{m}: {MODELS[m][1]}",
-        help="The AI (Segment Anything) that separates the wood from the mat. Start with the small "
-             "one; switch to large only if the outline looks wrong. The model downloads automatically "
-             "the first time.")
+        "AI model", list(MODELS), index=list(MODELS).index(preferred_model()),
+        format_func=lambda m: f"{'✅' if find_local(m) else '⬇️'} {m}: {MODELS[m][1]}",
+        help="The AI (Segment Anything) that separates the wood from the mat. ✅ = already on this "
+             "computer, ⬇️ = will download the first time you use it. Start with the small one; switch "
+             "to large only if the outline looks wrong. Already have a .pth file? Put it in the "
+             "project's 'models' folder (or the project folder itself).")
     with st.expander("Mat size"):
         mat_w = st.number_input("Mat width (mm)", value=3750.0, step=10.0,
                                 help="Real length of the long side of the calibration mat. Only change "
