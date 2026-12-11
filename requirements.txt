@@ -4,6 +4,7 @@ pyyaml
 pillow
 streamlit>=1.35
 torch
-segment-anything @ git+https://github.com/facebookresearch/segment-anything.git
+torchvision
+segment-anything>=1.0
 # dev
 pytest
