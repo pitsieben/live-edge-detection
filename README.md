@@ -34,7 +34,7 @@ conda activate timber-env
 With the environment activated, install the required packages:
 
 ```bash
-pip install opencv-python numpy imutils torch segment_anything
+pip install -r requirements.txt
 ```
 
 *(Note: Depending on your hardware, you may want to install PyTorch with specific CUDA or MPS support. Refer to the [PyTorch installation guide](https://pytorch.org/get-started/locally/) for details.)*
@@ -43,37 +43,44 @@ pip install opencv-python numpy imutils torch segment_anything
 
 This script relies on Meta's **Segment Anything Model (SAM)**. Specifically, it uses the large `vit_h` model checkpoint.
 
-You must download the model checkpoint before running the script and place it in the same directory as `process_slabs.py` (or update the `CHECKPOINT_PATH` in the script).
+You must download the model checkpoint before running the script and place it in the repo root (or set `sam_checkpoint` in your config).
 
 **Download SAM Model Checkpoints here:**
 - [sam_vit_h_4b8939.pth (Used in this script)](https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth)
 - [Official SAM GitHub Repository](https://github.com/facebookresearch/segment-anything)
 
-## Directory Structure
-
-The script expects the following directory structure relative to the script's location:
+## Layout
 
 ```
-.
-├── process_slabs.py
-├── sam_vit_h_4b8939.pth
-├── data/
-│   ├── raw_pictures/        # Place your input .jpg images here
-│   └── processed_outputs/   # Processed .png and .json files will be saved here
+slabscan/            pipeline package (rectify → segment → edges → export)
+grasshopper/         slab_importer.gh
+tests/               SAM-free tests
+docs/                PIPELINE.md (stages, limits, improvements), IMPLEMENTATION_LOG.md
+data/raw_pictures/   input photos (git-ignored)
+data/processed_outputs/
+AGENTS.md            entry point for coding agents
 ```
 
 ## Usage
 
-1. Place your raw `.jpg` pictures of the timber slabs in `./data/raw_pictures/`.
-2. Ensure your Conda environment is active:
-   ```bash
-   conda activate timber-env
-   ```
-3. Run the processing script:
-
 ```bash
-python process_slabs.py
+pip install -r requirements.txt
 ```
 
-4. An interactive visual diagnostic window will open for each image. Press any key on your keyboard while the window is active to proceed to the next slab.
-4. Processed images and JSON vectors will be available in `./data/processed_outputs/`.
+```bash
+python -m slabscan                      # all images in data/raw_pictures
+```
+
+```bash
+python -m slabscan photo1.jpg --show    # open the diagnostic window per image
+```
+
+```bash
+python -m slabscan --unwarp-only        # just rectify (the former Colab notebook)
+```
+
+```bash
+python -m slabscan -c config.yaml       # override mat size, HSV range, SAM model…
+```
+
+Outputs per photo: `_isolated.png`, `_vectors.json` (Grasshopper), `_meta.json` (mm, Y-up), `_diagnostic.jpg`. See `docs/PIPELINE.md`.
