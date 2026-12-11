@@ -30,10 +30,10 @@ Your web browser opens at the Slab Scanner page. **Keep the black terminal windo
 ### 4. Use the app
 Follow the numbered steps on screen. **Hover over any ⓘ or ? icon for help.**
 
-1. **Upload a photo** of your slab on the mat.
-2. **Check the mat was found.** A green outline should sit on the mat's edges.
-3. **Find the slab.** Press the button and the AI outlines the wood. The first time, it downloads the AI model (≈375 MB).
-4. **Download** the zip with your curves and texture.
+1. **Upload photos.** Drag in one or many at once.
+2. **Process all photos.** One button does them all. A table then shows each slab's status (✅ OK, ⚠️ check, ❌ problem) and its size.
+3. **Review and fix.** Pick a photo to see how the mat and slab were found. If the outline is wrong, click on the wood and press *Re-run*. The first time, the AI model downloads (≈375 MB).
+4. **Download all** as one zip: one folder per slab, plus `summary.csv` with every slab's size.
 
 ---
 
@@ -47,6 +47,8 @@ Follow the numbered steps on screen. **Hover over any ⓘ or ? icon for help.**
 ---
 
 ## What you get (in the zip)
+One folder per slab, plus **`summary.csv`** (name, length, width, area; opens in Excel).
+
 | File | Use |
 |---|---|
 | `name_isolated.png` | Slab photo with a transparent background. Use it as a texture. |
